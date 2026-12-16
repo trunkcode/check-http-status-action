@@ -1,0 +1,25 @@
+{
+	"name": "Check HTTP Status action",
+	"platform": "action",
+	"description": "Crawl a website or check a list of URLs for HTTP status codes, redirects and broken links in GitHub Actions.",
+	"accent": "#4ADE80",
+	"author": {
+		"name": "TrunkCode",
+		"url": "https://www.trunkcode.com/"
+	},
+	"homepage": "https://github.com/marketplace/actions/check-http-status",
+	"topics": [
+		"github-action",
+		"http-status",
+		"http-status-checker",
+		"301-redirect",
+		"404-errors",
+		"broken-links",
+		"crawler",
+		"deploy-preview",
+		"link-checker",
+		"seo",
+		"sitemap"
+	],
+	"license": "MIT"
+}

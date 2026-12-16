@@ -1,10 +1,12 @@
-# Check HTTP Status action
+![Check HTTP Status action](https://raw.githubusercontent.com/trunkcode/check-http-status-action/main/.github/assets/banner.png)
+
+Crawl a website or check a list of URLs for HTTP status codes, redirects and broken links in GitHub Actions.
 
 [![Release][release-image]][release-url]
-[![Marketplace][marketplace-image]][marketplace-url]
 [![CI][ci-image]][ci-url]
+[![License][license-image]][license-url]
 
-Crawl a website or check a list of URLs for HTTP status codes, redirects and broken links, along with **the pages each broken link was found on**. Powered by [check-http-status](https://github.com/trunkcode/check-http-status).
+Every broken link and redirect lists **the pages it was found on**. Powered by [check-http-status](https://github.com/trunkcode/check-http-status).
 
 **[Live demo report →](https://trunkcode.github.io/check-http-status/)**
 
@@ -15,7 +17,19 @@ Crawl a website or check a list of URLs for HTTP status codes, redirects and bro
 - **Job summary** of the issues on every run, and `fail` to block a PR on broken links.
 - **Reports:** Excel, CSV, JSON or an interactive HTML report, with H1, meta description and image alt text.
 
-## Inputs
+## Installation
+
+Add a step to any workflow; there's nothing to install. The action is listed on the [GitHub Marketplace][marketplace-url].
+
+```yml
+- uses: trunkcode/check-http-status-action@v2
+  with:
+    crawl: https://www.example.com/
+```
+
+## Usage
+
+### Inputs
 
 One of `crawl`, `sitemap`, `urls` or `base-url` is required. Lists accept one value per line, commas or a JSON array.
 
@@ -48,7 +62,7 @@ One of `crawl`, `sitemap`, `urls` or `base-url` is required. Lists accept one va
 | `headers` | Request headers, one `Name: value` per line. Sent to every URL checked. |
 | `auth` | Basic auth as `user:password`. Only sent to the checked site. |
 
-## Outputs
+### Outputs
 
 | Output | Description |
 | --- | --- |
@@ -56,8 +70,6 @@ One of `crawl`, `sitemap`, `urls` or `base-url` is required. Lists accept one va
 | `issues` | URLs with issues. |
 | `broken` | Broken URLs. |
 | `reports` | Report files written. |
-
-## Example Usage
 
 ### Crawl a website
 
@@ -155,17 +167,28 @@ For protected previews, use `auth` (Netlify password protection) or `headers` (e
 
 See the [changelog](CHANGELOG.md) for all changes.
 
-## Contributing
+## Development
+
+`node_modules` is committed, because GitHub runs the action straight from the repository. After changing dependencies, run `npm ci` and commit `node_modules` too. To run the action locally, pass inputs as `INPUT_<NAME>` environment variables:
+
+```bash
+env INPUT_URLS=https://example.com/ node index.js
+```
 
 Bug reports and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately ([SECURITY.md](SECURITY.md)).
 
+## Author
+
+[TrunkCode](https://www.trunkcode.com/)
+
 ## License
 
-MIT
+[MIT](LICENSE)
 
 [release-image]: https://img.shields.io/github/v/release/trunkcode/check-http-status-action
 [release-url]: https://github.com/trunkcode/check-http-status-action/releases
-[marketplace-image]: https://img.shields.io/badge/marketplace-check--http--status-blue?logo=github
 [marketplace-url]: https://github.com/marketplace/actions/check-http-status
 [ci-image]: https://github.com/trunkcode/check-http-status-action/actions/workflows/ci.yml/badge.svg
 [ci-url]: https://github.com/trunkcode/check-http-status-action/actions/workflows/ci.yml
+[license-image]: https://img.shields.io/github/license/trunkcode/check-http-status-action
+[license-url]: https://github.com/trunkcode/check-http-status-action/blob/main/LICENSE
