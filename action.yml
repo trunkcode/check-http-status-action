@@ -27,7 +27,22 @@ inputs:
     description: 'Skip 200 OK URLs in the output.'
     required: false
   fail:
-    description: 'Fail when broken URLs are found.'
+    description: 'Fail when failing URLs are found (see fail-on).'
+    required: false
+  fail-on:
+    description: 'What fails: broken, redirect, error, blocked, status codes (404) or classes (5xx). Default broken.'
+    required: false
+  max-broken:
+    description: 'Failing URLs allowed before the run fails. Default 0.'
+    required: false
+  ignore:
+    description: "URLs that never fail the run (still reported)."
+    required: false
+  ignore-file:
+    description: 'File of URL patterns to ignore, one per line.'
+    required: false
+  baseline:
+    description: 'JSON report of an earlier run; its failures are not counted.'
     required: false
   export:
     description: 'Report file(s): .xlsx, .csv, .json or .html.'
@@ -87,6 +102,8 @@ outputs:
     description: 'URLs with issues.'
   broken:
     description: 'Broken URLs.'
+  failures:
+    description: 'URLs that fail the run, after fail-on, ignore and baseline.'
   reports:
     description: 'Report files written.'
 runs:

@@ -8,6 +8,12 @@ const BROKEN_CATEGORIES = ['Not Found', 'Client Error', 'Server Error', 'Error']
 const ISSUE_CATEGORIES = ['Redirect', ...BROKEN_CATEGORIES];
 const SUMMARY_ROWS = 100;
 const DEPLOYMENT_WAIT = 120;
+const FAIL_ON_CATEGORIES = {
+  'blocked': ['Blocked'],
+  'broken': BROKEN_CATEGORIES,
+  'error': ['Error'],
+  'redirect': ['Redirect']
+};
 
 // JSON array, or one value per line / comma separated.
 function getList(name) {
@@ -113,6 +119,107 @@ function getExports() {
   });
 }
 
+// Same rules as include/exclude: "/regex/flags", "*" wildcard or a substring.
+function compilePatterns(rules) {
+  return rules.map((rule) => {
+    const regex = rule.match(/^\/(.+)\/([imsuy]*)$/);
+    if (regex) {
+      return new RegExp(regex[1], regex[2]);
+    }
+
+    if (rule.includes('*')) {
+      return new RegExp(rule.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*'), 'i');
+    }
+
+    return { 'test': (url) => url.toLowerCase().includes(rule.toLowerCase()) };
+  });
+}
+
+function getIgnored() {
+  const rules = getList('ignore');
+  const file = core.getInput('ignore-file');
+  if (file) {
+    if (!fs.existsSync(file)) {
+      throw new Error(`ignore-file "${file}" not found.`);
+    }
+
+    rules.push(...fs.readFileSync(file, 'utf8').split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#')));
+  }
+
+  const patterns = compilePatterns(rules);
+  return (url) => patterns.some((pattern) => pattern.test(url));
+}
+
+// Which results fail the run: categories, status codes (404) or classes (5xx).
+function getFailOn() {
+  const values = getList('fail-on').map((value) => value.toLowerCase());
+  const matchers = (values.length ? values : ['broken']).map((value) => {
+    if (FAIL_ON_CATEGORIES[value]) {
+      return (result) => FAIL_ON_CATEGORIES[value].includes(result.category);
+    } else if (/^[1-5]\d\d$/.test(value)) {
+      return (result) => result.status === Number(value);
+    } else if (/^[1-5]xx$/.test(value)) {
+      return (result) => result.status !== null && Math.floor(result.status / 100) === Number(value[0]);
+    }
+
+    throw new Error(`Unsupported fail-on value "${value}". Use ${Object.keys(FAIL_ON_CATEGORIES).join(', ')}, a status code such as 404 or a class such as 5xx.`);
+  });
+
+  return (result) => matchers.some((matcher) => matcher(result));
+}
+
+// Internal URLs are compared by path, so a preview can be compared with production.
+function baselineKey(result) {
+  if (result.type !== 'internal') {
+    return result.url;
+  }
+
+  try {
+    const url = new URL(result.url);
+    return url.pathname + url.search;
+  } catch {
+    return result.url;
+  }
+}
+
+function loadBaseline(file) {
+  if (!file) {
+    return null;
+  } else if (!fs.existsSync(file)) {
+    core.warning(`Baseline "${file}" not found, so every failure counts.`);
+    return null;
+  }
+
+  const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!Array.isArray(report.results)) {
+    throw new Error(`Baseline "${file}" is not a check-http-status JSON report.`);
+  }
+
+  return report.results;
+}
+
+// Read before crawling, so bad inputs fail fast.
+function getFailureRules() {
+  const failOn = getFailOn();
+  const isIgnored = getIgnored();
+  return {
+    'baseline': loadBaseline(core.getInput('baseline')),
+    'fails': (result) => failOn(result) && !isIgnored(result.url),
+    'maxBroken': getNumber('max-broken') ?? 0
+  };
+}
+
+function getFailures(report, rules) {
+  const failing = report.results.filter(rules.fails);
+  if (!rules.baseline) {
+    return { 'failures': failing, 'known': 0 };
+  }
+
+  const known = new Set(rules.baseline.filter(rules.fails).map(baselineKey));
+  const failures = failing.filter((result) => !known.has(baselineKey(result)));
+  return { failures, 'known': failing.length - failures.length };
+}
+
 function buildConfig(baseUrl) {
   const configFile = core.getInput('config') || checkHttpStatus.findConfig();
   const config = configFile ? checkHttpStatus.loadConfig(configFile) : {};
@@ -189,35 +296,48 @@ function buildConfig(baseUrl) {
   return config;
 }
 
-async function writeSummary(report, broken) {
-  const { summary, results } = report;
-  const issues = results.filter((result) => ISSUE_CATEGORIES.includes(result.category));
-  const rows = issues.slice(0, SUMMARY_ROWS).map((result) => [
+function resultRows(results) {
+  return results.slice(0, SUMMARY_ROWS).map((result) => [
     result.url,
     String(result.status ?? (result.error || '-')),
     result.category,
     result.redirectTo || '-',
     result.foundOn.slice(0, 3).map((found) => found.page).join('<br>') || '-'
   ]);
+}
+
+function addResultsTable(heading, results, noun) {
+  if (!results.length) {
+    return;
+  }
+
+  core.summary.addHeading(heading, 3).addTable([
+    ['URL', 'Status', 'Category', 'Redirects to', 'Found on'].map((data) => ({ data, 'header': true })),
+    ...resultRows(results)
+  ]);
+
+  if (results.length > SUMMARY_ROWS) {
+    core.summary.addRaw(`First ${SUMMARY_ROWS} of ${results.length} ${noun} shown.`, true);
+  }
+}
+
+async function writeSummary(report, broken, { failures, known }) {
+  const { summary, results } = report;
+  const issues = results.filter((result) => ISSUE_CATEGORIES.includes(result.category));
 
   core.summary
     .addHeading('Check HTTP Status')
     .addTable([
-      [{ 'data': 'Checked', 'header': true }, { 'data': 'Issues', 'header': true }, { 'data': 'Broken', 'header': true }],
-      [String(summary.checked), String(summary.issues), String(broken)]
+      ['Checked', 'Issues', 'Broken', 'Failures'].map((data) => ({ data, 'header': true })),
+      [String(summary.checked), String(summary.issues), String(broken), String(failures.length)]
     ]);
 
-  if (rows.length) {
-    core.summary.addTable([
-      ['URL', 'Status', 'Category', 'Redirects to', 'Found on'].map((data) => ({ data, 'header': true })),
-      ...rows
-    ]);
-
-    if (issues.length > SUMMARY_ROWS) {
-      core.summary.addRaw(`First ${SUMMARY_ROWS} of ${issues.length} issues shown.`, true);
-    }
+  if (known) {
+    core.summary.addRaw(`${known} failure(s) already in the baseline were not counted.`, true);
   }
 
+  addResultsTable('Failures', failures, 'failures');
+  addResultsTable('All issues', issues, 'issues');
   await core.summary.write();
 }
 
@@ -230,6 +350,7 @@ async function run() {
 
   const baseUrl = core.getInput('base-url') || deployment?.url || '';
   const config = buildConfig(baseUrl);
+  const rules = getFailureRules();
   const wait = getNumber('wait') ?? (deployment?.url ? DEPLOYMENT_WAIT : 0);
   if (baseUrl && wait > 0) {
     await waitFor(baseUrl, wait, config.options.headers);
@@ -241,20 +362,23 @@ async function run() {
   const report = await checkHttpStatus(config);
   const counts = report.summary.counts;
   const broken = BROKEN_CATEGORIES.reduce((total, category) => total + (counts[category] || 0), 0);
+  const failed = getFailures(report, rules);
 
   core.setOutput('checked', report.summary.checked);
   core.setOutput('issues', report.summary.issues);
   core.setOutput('broken', broken);
+  core.setOutput('failures', failed.failures.length);
   core.setOutput('reports', (config.export || []).map((entry) => entry.file).join('\n'));
 
   if (process.env.GITHUB_STEP_SUMMARY) {
-    await writeSummary(report, broken);
+    await writeSummary(report, broken, failed);
   }
 
   if (report.uploadError) {
     core.setFailed(report.uploadError);
-  } else if (failOnBroken && broken > 0) {
-    core.setFailed(`${broken} broken URL(s) found.`);
+  } else if (failOnBroken && failed.failures.length > rules.maxBroken) {
+    const allowed = rules.maxBroken ? ` (max-broken: ${rules.maxBroken})` : '';
+    core.setFailed(`${failed.failures.length} failing URL(s) found${allowed}.`);
   }
 }
 

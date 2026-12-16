@@ -15,6 +15,8 @@ Every broken link and redirect lists **the pages it was found on**. Powered by [
 - **Crawl a website** or check a list of URLs and sitemaps.
 - **Deploy previews:** checks the Netlify, Vercel, Heroku or Render preview URL automatically.
 - **Job summary** of the issues on every run, and `fail` to block a PR on broken links.
+- **Choose what fails:** broken links, redirects or status codes, with a threshold and an ignore list.
+- **Baseline:** fail only on links that broke since the last run on `main`.
 - **Reports:** Excel, CSV, JSON or an interactive HTML report, with H1, meta description and image alt text.
 
 ## Installation
@@ -43,7 +45,12 @@ One of `crawl`, `sitemap`, `urls` or `base-url` is required. Lists accept one va
 | `include` | Only crawl matching URLs (text, `*` or `/regex/`). |
 | `exclude` | Don't crawl matching URLs (still checked). |
 | `skip200` | Skip `200` OK URLs in the output. |
-| `fail` | Fail when broken URLs are found. |
+| `fail` | Fail when failing URLs are found (see `fail-on`). |
+| `fail-on` | What fails: `broken`, `redirect`, `error`, `blocked`, status codes (`404`) or classes (`5xx`). Default `broken`. |
+| `max-broken` | Failing URLs allowed before the run fails. Default `0`. |
+| `ignore` | URLs that never fail the run (text, `*` or `/regex/`). They're still reported. |
+| `ignore-file` | File of `ignore` patterns, one per line. Lines starting with `#` are comments. |
+| `baseline` | JSON report of an earlier run. URLs that failed there aren't counted. |
 | `export` | Report file(s): `.xlsx`, `.csv`, `.json` or `.html`. |
 | `config` | Path to a [config file](https://github.com/trunkcode/check-http-status#config-file). |
 | `max-pages` | Max pages to crawl. Default `5000`. |
@@ -69,6 +76,7 @@ One of `crawl`, `sitemap`, `urls` or `base-url` is required. Lists accept one va
 | `checked` | URLs checked. |
 | `issues` | URLs with issues. |
 | `broken` | Broken URLs. |
+| `failures` | URLs that fail the run, after `fail-on`, `ignore` and `baseline`. |
 | `reports` | Report files written. |
 
 ### Crawl a website
@@ -149,6 +157,58 @@ For protected previews, use `auth` (Netlify password protection) or `headers` (e
     config: check-http-status.config.json
 ```
 
+### Choose what fails
+
+```yml
+- uses: trunkcode/check-http-status-action@v2
+  with:
+    crawl: https://www.example.com/
+    fail: true
+    fail-on: |
+      broken
+      redirect
+    max-broken: 5
+    ignore-file: .github/link-ignore.txt
+```
+
+`ignore-file` lists URLs that are known to be flaky, such as sites that rate-limit checkers:
+
+```text
+# Rate-limited
+https://www.linkedin.com/*
+/^https:\/\/twitter\.com\//
+```
+
+### Fail only on new broken links
+
+On a site that already has broken links, compare each run with the last report from `main`. Only links that broke since then fail the run. Internal URLs are compared by path, so a deploy preview can be compared with production.
+
+```yml
+- uses: actions/cache/restore@v6
+  with:
+    path: link-baseline.json
+    key: link-baseline-${{ github.sha }}
+    restore-keys: link-baseline-
+
+- uses: trunkcode/check-http-status-action@v2
+  with:
+    crawl: https://www.example.com/
+    export: link-report.json
+    baseline: link-baseline.json
+    fail: true
+
+- if: always() && github.ref == 'refs/heads/main'
+  run: cp link-report.json link-baseline.json
+
+- if: always() && github.ref == 'refs/heads/main'
+  uses: actions/cache/save@v6
+  with:
+    path: link-baseline.json
+    key: link-baseline-${{ github.sha }}
+```
+
+The first run has no baseline yet, so every failure counts.
+
 ### Use the outputs
 
 ```yml
@@ -156,7 +216,7 @@ For protected previews, use `auth` (Netlify password protection) or `headers` (e
   uses: trunkcode/check-http-status-action@v2
   with:
     crawl: https://www.example.com/
-- run: echo "${{ steps.links.outputs.broken }} broken of ${{ steps.links.outputs.checked }}"
+- run: echo "${{ steps.links.outputs.broken }} broken, ${{ steps.links.outputs.failures }} failing, of ${{ steps.links.outputs.checked }}"
 ```
 
 ## Upgrading from v1
