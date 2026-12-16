@@ -1,6 +1,6 @@
 name: 'Check HTTP Status'
-author: TrunkCode <support@trunkcode.com>
-description: 'Check HTTP status codes, redirects and broken links of a website or URL list.'
+author: TrunkCode
+description: 'Crawl a website or check a list of URLs for HTTP status codes, redirects and broken links in GitHub Actions.'
 inputs:
   base-url:
     description: 'Base URL for /paths. Default: the deployment URL.'
@@ -94,4 +94,4 @@ runs:
   main: 'index.js'
 branding:
   icon: 'check'
-  color: 'orange'
+  color: 'green'

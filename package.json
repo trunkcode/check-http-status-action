@@ -1,6 +1,6 @@
 {
   "name": "check-http-status-action",
-  "description": "Crawl a website or check a list of URLs for HTTP status codes, redirects and broken links in a GitHub Action.",
+  "description": "Crawl a website or check a list of URLs for HTTP status codes, redirects and broken links in GitHub Actions.",
   "version": "2.1.1",
   "type": "module",
   "main": "index.js",
@@ -25,7 +25,7 @@
     "301",
     "404"
   ],
-  "author": "TrunkCode <support@trunkcode.com> (https://www.trunkcode.com/)",
+  "author": "TrunkCode (https://www.trunkcode.com/)",
   "license": "MIT",
   "bugs": {
     "url": "https://github.com/trunkcode/check-http-status-action/issues"

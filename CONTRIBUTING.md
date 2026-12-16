@@ -27,6 +27,10 @@ env INPUT_URLS=https://example.com/ node index.js
   must pass before merging.
 - Commits to `main` must be signed.
 
+## Style
+
+Follow the [writing conventions](https://github.com/trunkcode/brand-kit/blob/main/docs/writing.md).
+
 ## Security
 
 Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
