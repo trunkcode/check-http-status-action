@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { DefaultArtifactClient } from '@actions/artifact';
 import * as core from '@actions/core';
 import checkHttpStatus from 'check-http-status';
 
@@ -296,6 +297,24 @@ function buildConfig(baseUrl) {
   return config;
 }
 
+// Uploads the exported reports as one workflow artifact.
+async function uploadReports(name, files) {
+  if (!files.length) {
+    core.warning('artifact needs export: no reports to upload.');
+    return '';
+  }
+
+  const paths = files.map((file) => path.resolve(file));
+  let root = path.dirname(paths[0]);
+  while (!paths.every((file) => file.startsWith(root + path.sep))) {
+    root = path.dirname(root);
+  }
+
+  const { id } = await new DefaultArtifactClient().uploadArtifact(name, paths, root);
+  const { GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: runId, GITHUB_SERVER_URL: server = 'https://github.com' } = process.env;
+  return repo && runId ? `${server}/${repo}/actions/runs/${runId}/artifacts/${id}` : '';
+}
+
 function resultRows(results) {
   return results.slice(0, SUMMARY_ROWS).map((result) => [
     result.url,
@@ -321,7 +340,7 @@ function addResultsTable(heading, results, noun) {
   }
 }
 
-async function writeSummary(report, broken, { failures, known }) {
+async function writeSummary(report, broken, { failures, known }, artifactUrl) {
   const { summary, results } = report;
   const issues = results.filter((result) => ISSUE_CATEGORIES.includes(result.category));
 
@@ -334,6 +353,10 @@ async function writeSummary(report, broken, { failures, known }) {
 
   if (known) {
     core.summary.addRaw(`${known} failure(s) already in the baseline were not counted.`, true);
+  }
+
+  if (artifactUrl) {
+    core.summary.addLink('Download the reports', artifactUrl);
   }
 
   addResultsTable('Failures', failures, 'failures');
@@ -351,6 +374,7 @@ async function run() {
   const baseUrl = core.getInput('base-url') || deployment?.url || '';
   const config = buildConfig(baseUrl);
   const rules = getFailureRules();
+  const artifact = core.getInput('artifact');
   const wait = getNumber('wait') ?? (deployment?.url ? DEPLOYMENT_WAIT : 0);
   if (baseUrl && wait > 0) {
     await waitFor(baseUrl, wait, config.options.headers);
@@ -368,17 +392,32 @@ async function run() {
   core.setOutput('issues', report.summary.issues);
   core.setOutput('broken', broken);
   core.setOutput('failures', failed.failures.length);
-  core.setOutput('reports', (config.export || []).map((entry) => entry.file).join('\n'));
+  const reports = (config.export || []).map((entry) => entry.file);
+  core.setOutput('reports', reports.join('\n'));
 
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    await writeSummary(report, broken, failed);
+  let artifactUrl = '';
+  let artifactError = '';
+  if (artifact) {
+    try {
+      artifactUrl = await uploadReports(artifact, reports);
+    } catch (error) {
+      artifactError = `Couldn't upload the reports: ${error.message}`;
+    }
   }
 
-  if (report.uploadError) {
-    core.setFailed(report.uploadError);
-  } else if (failOnBroken && failed.failures.length > rules.maxBroken) {
+  core.setOutput('artifact-url', artifactUrl);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    await writeSummary(report, broken, failed, artifactUrl);
+  }
+
+  const errors = [report.uploadError, artifactError];
+  if (failOnBroken && failed.failures.length > rules.maxBroken) {
     const allowed = rules.maxBroken ? ` (max-broken: ${rules.maxBroken})` : '';
-    core.setFailed(`${failed.failures.length} failing URL(s) found${allowed}.`);
+    errors.push(`${failed.failures.length} failing URL(s) found${allowed}.`);
+  }
+
+  if (errors.some(Boolean)) {
+    core.setFailed(errors.filter(Boolean).join(' '));
   }
 }
 

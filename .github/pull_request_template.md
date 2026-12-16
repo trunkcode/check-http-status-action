@@ -4,6 +4,5 @@
 
 ## Checklist
 
-- [ ] `node_modules` committed if dependencies changed
 - [ ] `action.yml` and README updated if inputs or outputs changed
 - [ ] `CHANGELOG.md` updated

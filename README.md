@@ -17,7 +17,7 @@ Every broken link and redirect lists **the pages it was found on**. Powered by [
 - **Job summary** of the issues on every run, and `fail` to block a PR on broken links.
 - **Choose what fails:** broken links, redirects or status codes, with a threshold and an ignore list.
 - **Baseline:** fail only on links that broke since the last run on `main`.
-- **Reports:** Excel, CSV, JSON or an interactive HTML report, with H1, meta description and image alt text.
+- **Reports:** Excel, CSV, JSON or an interactive HTML report, with H1, meta description and image alt text, uploaded as a workflow artifact.
 
 ## Installation
 
@@ -52,6 +52,7 @@ One of `crawl`, `sitemap`, `urls` or `base-url` is required. Lists accept one va
 | `ignore-file` | File of `ignore` patterns, one per line. Lines starting with `#` are comments. |
 | `baseline` | JSON report of an earlier run. URLs that failed there aren't counted. |
 | `export` | Report file(s): `.xlsx`, `.csv`, `.json` or `.html`. |
+| `artifact` | Upload the `export` reports as a workflow artifact with this name. |
 | `config` | Path to a [config file](https://github.com/trunkcode/check-http-status#config-file). |
 | `max-pages` | Max pages to crawl. Default `5000`. |
 | `max-depth` | Max link depth. Default unlimited. |
@@ -78,6 +79,7 @@ One of `crawl`, `sitemap`, `urls` or `base-url` is required. Lists accept one va
 | `broken` | Broken URLs. |
 | `failures` | URLs that fail the run, after `fail-on`, `ignore` and `baseline`. |
 | `reports` | Report files written. |
+| `artifact-url` | Link to the uploaded artifact. |
 
 ### Crawl a website
 
@@ -94,13 +96,10 @@ One of `crawl`, `sitemap`, `urls` or `base-url` is required. Lists accept one va
     export: |
       reports/link-report.xlsx
       reports/link-report.html
-
-- uses: actions/upload-artifact@v7
-  if: always()
-  with:
-    name: link-report
-    path: reports/
+    artifact: link-report
 ```
+
+`artifact` uploads the reports as a workflow artifact, linked from the job summary, even when the run fails.
 
 ### Deploy previews
 
@@ -229,9 +228,10 @@ See the [changelog](CHANGELOG.md) for all changes.
 
 ## Development
 
-`node_modules` is committed, because GitHub runs the action straight from the repository. After changing dependencies, run `npm ci` and commit `node_modules` too. To run the action locally, pass inputs as `INPUT_<NAME>` environment variables:
+The action is bundled into `dist/` with `@vercel/ncc`. `dist/` isn't committed: the release workflow builds it into each version tag. To run the action locally, pass inputs as `INPUT_<NAME>` environment variables:
 
 ```bash
+npm ci
 env INPUT_URLS=https://example.com/ node index.js
 ```
 
