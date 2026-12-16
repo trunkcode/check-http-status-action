@@ -30,6 +30,23 @@ jobs:
           urls: |
             https://example.com/
             https://example.com/missing-page
+          export: reports/urls.json
+      - id: ignore
+        uses: ./
+        with:
+          urls: |
+            https://example.com/
+            https://example.com/missing-page
+          ignore: /missing-page
+          fail: true
+      - id: baseline
+        uses: ./
+        with:
+          urls: |
+            https://example.com/
+            https://example.com/missing-page
+          baseline: reports/urls.json
+          fail: true
       - id: crawl
         uses: ./
         with:
@@ -40,5 +57,8 @@ jobs:
         run: |
           test "${{ steps.urls.outputs.checked }}" = 2
           test "${{ steps.urls.outputs.broken }}" = 1
+          test "${{ steps.urls.outputs.failures }}" = 1
+          test "${{ steps.ignore.outputs.failures }}" = 0
+          test "${{ steps.baseline.outputs.failures }}" = 0
           test "${{ steps.crawl.outputs.checked }}" -gt 0
           test -f reports/report.html

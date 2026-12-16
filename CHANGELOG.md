@@ -1,5 +1,15 @@
 # check-http-status-action changelog
 
+## Unreleased
+
+### New
+
+- `fail-on` chooses what fails the run: broken links, redirects, status codes or classes such as `5xx`
+- `max-broken` allows a number of failing URLs before the run fails
+- `ignore` and `ignore-file` list URLs that never fail the run
+- `baseline` compares with an earlier JSON report, so only new failures count
+- `failures` output, and a Failures table in the job summary
+
 ## 2.1.1 - Oct 20, 2026
 
 ### Fixed
