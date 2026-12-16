@@ -2,3 +2,7 @@
 .idea
 .coverage
 .DS_Store
+
+# Dependencies are bundled into dist/ by the release workflow.
+node_modules
+dist

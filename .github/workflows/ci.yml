@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  node-modules:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -17,13 +17,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts
-      - name: node_modules matches package-lock.json
-        run: git diff --exit-code --stat -- node_modules
-
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
+      - run: npm run build
       - id: urls
         uses: ./
         with:
@@ -53,6 +47,7 @@ jobs:
           base-url: https://example.com/
           max-pages: 5
           export: reports/report.html
+          artifact: link-report
       - name: Check outputs
         run: |
           test "${{ steps.urls.outputs.checked }}" = 2
@@ -61,4 +56,5 @@ jobs:
           test "${{ steps.ignore.outputs.failures }}" = 0
           test "${{ steps.baseline.outputs.failures }}" = 0
           test "${{ steps.crawl.outputs.checked }}" -gt 0
+          test -n "${{ steps.crawl.outputs.artifact-url }}"
           test -f reports/report.html

@@ -9,6 +9,11 @@
 - `ignore` and `ignore-file` list URLs that never fail the run
 - `baseline` compares with an earlier JSON report, so only new failures count
 - `failures` output, and a Failures table in the job summary
+- `artifact` uploads the reports as a workflow artifact, with an `artifact-url` output and a link in the job summary
+
+### Changed
+
+- The action is bundled into `dist/`, so the repository no longer includes `node_modules`
 
 ## 2.1.1 - Oct 20, 2026
 

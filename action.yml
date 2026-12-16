@@ -47,6 +47,9 @@ inputs:
   export:
     description: 'Report file(s): .xlsx, .csv, .json or .html.'
     required: false
+  artifact:
+    description: 'Upload the export reports as a workflow artifact with this name.'
+    required: false
   config:
     description: 'Path to a check-http-status config file.'
     required: false
@@ -106,9 +109,11 @@ outputs:
     description: 'URLs that fail the run, after fail-on, ignore and baseline.'
   reports:
     description: 'Report files written.'
+  artifact-url:
+    description: 'Link to the uploaded artifact.'
 runs:
   using: 'node24'
-  main: 'index.js'
+  main: 'dist/index.js'
 branding:
   icon: 'check'
   color: 'green'
