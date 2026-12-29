@@ -14,6 +14,11 @@
 ### Changed
 
 - The action is bundled into `dist/`, so the repository no longer includes `node_modules`
+- check-http-status 2.3.0
+
+### Fixed
+
+- Security: `parse5` 8, `css-what` 8 and `unzipper` 0.12 are forced (via `cheerio` and `exceljs`), and `undici` is updated
 
 ## 2.1.1 - Oct 20, 2026
 
