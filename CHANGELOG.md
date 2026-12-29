@@ -1,6 +1,6 @@
 # check-http-status-action changelog
 
-## Unreleased
+## 2.2.0 - Dec 29, 2026
 
 ### New
 
@@ -18,13 +18,8 @@
 
 ### Fixed
 
+- HTML report colour contrast meets WCAG AA in light and dark mode
 - Security: `parse5` 8, `css-what` 8 and `unzipper` 0.12 are forced (via `cheerio` and `exceljs`), and `undici` is updated
-
-## 2.1.1 - Oct 20, 2026
-
-### Fixed
-
-- check-http-status 2.2.1: HTML report colour contrast meets WCAG AA in light and dark mode
 
 ## 2.1.0 - Oct 20, 2026
 

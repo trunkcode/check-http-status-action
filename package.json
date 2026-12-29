@@ -1,7 +1,7 @@
 {
   "name": "check-http-status-action",
   "description": "Crawl a website or check a list of URLs for HTTP status codes, redirects and broken links in GitHub Actions.",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "type": "module",
   "main": "index.js",
   "engines": {
